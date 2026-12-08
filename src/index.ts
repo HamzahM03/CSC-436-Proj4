@@ -12,18 +12,80 @@ app.get("/", (req, res) => {
 });
 
 app.get("/games", async (req, res) => {
-  const { data, error } = await supabase
-    .from("games")
-    .select("*");
+  const { platform } = req.query;
+
+  let query = supabase.from("games").select("*");
+
+  if (typeof platform === "string") {
+    query = query.eq("platform", platform);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
-    
     res.status(500).json({ error: "Failed to fetch games" });
     return;
   }
 
   res.status(200).json(data);
 });
+
+app.get("/games/:id", async (req, res) => {
+  const id = Number(req.params.id);
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid game ID" });
+    return;
+  }
+
+  const { data, error } = await supabase
+    .from("games")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    res.status(500).json({ error: "Failed to fetch game" });
+    return;
+  }
+
+  if (!data) {
+    res.status(404).json({ error: "Game not found" });
+    return;
+  }
+
+  res.status(200).json(data);
+});
+
+app.post("/games", async (req, res) => {
+  const { title, platform, completed = false } = req.body ?? {};
+
+  if (
+    typeof title !== "string" ||
+    !title.trim() ||
+    typeof platform !== "string" ||
+    !platform.trim() ||
+    typeof completed !== "boolean"
+  ) {
+    res.status(400).json({ error: "Invalid game data" });
+    return;
+  }
+
+  const { data, error } = await supabase
+    .from("games")
+    .insert({ title, platform, completed })
+    .select()
+    .single();
+
+  if (error) {
+    res.status(500).json({ error: "Failed to create game" });
+    return;
+  }
+
+  res.status(201).json(data);
+});
+
+
 
 if (!process.env.VERCEL) {
   app.listen(PORT, () => {
