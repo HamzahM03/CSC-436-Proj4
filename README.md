@@ -185,4 +185,4 @@ The request logger prints the HTTP method and URL before `express.json()` parses
 
 ## Production URL
 
-Vercel URL placeholder `https://your-project-name.vercel.app`
+Vercel URL  `https://csc-436-proj4.vercel.app/`
