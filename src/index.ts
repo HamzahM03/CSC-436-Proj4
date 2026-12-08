@@ -1,9 +1,15 @@
 import express from "express";
 import "dotenv/config";
 import { supabase } from "./supabase.js";
+import type { Request, Response, NextFunction } from "express";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+app.use((req, res, next) => {
+  console.log(`${req.method} ${req.originalUrl}`);
+  next();
+});
 
 app.use(express.json());
 
@@ -11,7 +17,7 @@ app.get("/", (req, res) => {
   res.json({ message: "Game Collection API is running!" });
 });
 
-app.get("/games", async (req, res) => {
+app.get("/games", async (req, res, next) => {
   const { platform } = req.query;
 
   let query = supabase.from("games").select("*");
@@ -23,14 +29,14 @@ app.get("/games", async (req, res) => {
   const { data, error } = await query;
 
   if (error) {
-    res.status(500).json({ error: "Failed to fetch games" });
+    next(error);
     return;
   }
 
   res.status(200).json(data);
 });
 
-app.get("/games/:id", async (req, res) => {
+app.get("/games/:id", async (req, res, next) => {
   const id = Number(req.params.id);
 
   if (!Number.isSafeInteger(id) || id <= 0) {
@@ -45,7 +51,7 @@ app.get("/games/:id", async (req, res) => {
     .maybeSingle();
 
   if (error) {
-    res.status(500).json({ error: "Failed to fetch game" });
+    next(error);
     return;
   }
 
@@ -57,7 +63,7 @@ app.get("/games/:id", async (req, res) => {
   res.status(200).json(data);
 });
 
-app.post("/games", async (req, res) => {
+app.post("/games", async (req, res, next) => {
   const { title, platform, completed = false } = req.body ?? {};
 
   if (
@@ -78,14 +84,14 @@ app.post("/games", async (req, res) => {
     .single();
 
   if (error) {
-    res.status(500).json({ error: "Failed to create game" });
+    next(error);
     return;
   }
 
   res.status(201).json(data);
 });
 
-app.put("/games/:id", async (req, res) => {
+app.put("/games/:id", async (req, res, next) => {
   const id = Number(req.params.id);
   const { title, platform, completed } = req.body ?? {};
 
@@ -113,7 +119,7 @@ app.put("/games/:id", async (req, res) => {
     .maybeSingle();
 
   if (error) {
-    res.status(500).json({ error: "Failed to update game" });
+    next(error);
     return;
   }
 
@@ -125,7 +131,7 @@ app.put("/games/:id", async (req, res) => {
   res.status(200).json(data);
 });
 
-app.delete("/games/:id", async (req, res) => {
+app.delete("/games/:id", async (req, res, next) => {
   const id = Number(req.params.id);
 
   if (!Number.isSafeInteger(id) || id <= 0) {
@@ -141,7 +147,7 @@ app.delete("/games/:id", async (req, res) => {
     .maybeSingle();
 
   if (error) {
-    res.status(500).json({ error: "Failed to delete game" });
+    next(error);
     return;
   }
 
@@ -152,6 +158,29 @@ app.delete("/games/:id", async (req, res) => {
 
   res.status(200).json({ message: "Game deleted successfully" });
 });
+
+app.use(
+  (
+    err: Error & { status?: number },
+    _req: Request,
+    res: Response,
+    next: NextFunction
+  ) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+
+    console.error(err.message);
+
+    if (err.status === 400) {
+      res.status(400).json({ error: "Invalid request body" });
+      return;
+    }
+
+    res.status(500).json({ error: "Internal server error" });
+  }
+);
 
 if (!process.env.VERCEL) {
   app.listen(PORT, () => {
